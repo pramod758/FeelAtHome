@@ -197,3 +197,27 @@ $$;
 
 revoke all on function public.generate_hostel_monthly_charges(date) from public, anon;
 grant execute on function public.generate_hostel_monthly_charges(date) to authenticated;
+
+create or replace function public.generate_charges_after_resident_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.is_active then
+    perform public.generate_hostel_monthly_charges(
+      date_trunc('month', current_date)::date
+    );
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.generate_charges_after_resident_change() from public, anon;
+
+drop trigger if exists hostel_generate_charges_after_resident_insert on public.hostel_tenants;
+create trigger hostel_generate_charges_after_resident_insert
+after insert or update of is_active, joined_on
+on public.hostel_tenants
+for each row execute function public.generate_charges_after_resident_change();
