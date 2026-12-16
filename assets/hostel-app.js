@@ -186,7 +186,15 @@ function renderTenants() {
     badge.className = `status ${tenant.is_active ? "paid" : "current"}`;
     badge.textContent = tenant.is_active ? "Active" : "Inactive";
     status.append(badge);
-    row.append(status);
+    const action = document.createElement("td");
+    const deleteButton = createButton("Delete", () => deleteResident(tenant), "row-action delete-action");
+    const hasCharges = charges.some((charge) => charge.tenant_id === tenant.id);
+    if (hasCharges) {
+      deleteButton.disabled = true;
+      deleteButton.title = "Delete unpaid charges first. Charges with payment history cannot be deleted.";
+    }
+    action.append(deleteButton);
+    row.append(status, action);
     return row;
   });
   setTableMessage(document.getElementById("resident-list"), document.getElementById("resident-empty"), rows, tenants.length ? "No residents match your search." : "Add a resident to get started.");
@@ -202,9 +210,18 @@ function renderCharges() {
   const rows = filtered.map((charge) => {
     const row = document.createElement("tr");
     row.append(residentCell(getTenant(charge)), cell(formatMonth(charge.billing_month)), cell(formatDate(charge.due_date)), cell(formatCurrency(charge.amount)), cell(formatCurrency(amountPaid(charge))), cell(formatCurrency(balanceFor(charge)), "table-primary"), statusCell(charge));
+    const action = document.createElement("td");
+    const deleteButton = createButton("Delete", () => deleteCharge(charge), "row-action delete-action");
+    const hasPayments = (charge.hostel_payments || []).length > 0;
+    if (hasPayments) {
+      deleteButton.disabled = true;
+      deleteButton.title = "Charges with payment records cannot be deleted.";
+    }
+    action.append(deleteButton);
+    row.append(action);
     return row;
   });
-  setTableMessage(document.getElementById("charge-list"), document.getElementById("charge-empty"), rows, charges.length ? "No charges match your search." : "Create a monthly charge to start tracking.");
+  setTableMessage(document.getElementById("charge-list"), document.getElementById("charge-empty"), rows, charges.length ? "No charges match your search." : "Monthly charges will be generated automatically.");
 }
 
 function renderPayments() {
@@ -216,7 +233,9 @@ function renderPayments() {
     row.append(residentCell(payment.tenant), cell(formatMonth(payment.billing_month)), cell(formatDate(payment.payment_date)), cell(methodLabel(payment.method)), cell(payment.reference || "—"), cell(formatCurrency(payment.amount), "table-primary"));
     const receipt = document.createElement("td");
     receipt.append(makeReceiptButton(payment));
-    row.append(receipt);
+    const action = document.createElement("td");
+    action.append(createButton("Delete", () => deletePayment(payment), "row-action delete-action"));
+    row.append(receipt, action);
     return row;
   });
   setTableMessage(document.getElementById("payment-list"), document.getElementById("payment-empty"), rows, allPayments.length ? "No payments match your search." : "Payments you record will appear here.");
@@ -398,6 +417,53 @@ function openReceipt(payment) {
   note.textContent = payment.notes || "Thank you. Please keep this receipt for your records.";
   content.append(brand, title, id, amount, details, note);
   dialog.showModal();
+}
+
+async function deleteResident(tenant) {
+  if (charges.some((charge) => charge.tenant_id === tenant.id)) {
+    showNotice(appNotice, "Delete this resident's unpaid charges first. Charges with payment history must be kept.");
+    return;
+  }
+  if (!window.confirm(`Permanently delete ${tenant.full_name} and their resident record? This cannot be undone.`)) return;
+
+  const { error } = await supabase.from("hostel_tenants").delete().eq("id", tenant.id);
+  if (error) {
+    showNotice(appNotice, `Could not delete resident: ${error.message}`);
+    return;
+  }
+  await loadData();
+}
+
+async function deleteCharge(charge) {
+  if ((charge.hostel_payments || []).length) {
+    showNotice(appNotice, "This charge has payment records and cannot be deleted.");
+    return;
+  }
+  const tenant = getTenant(charge);
+  if (!window.confirm(`Delete the ${formatMonth(charge.billing_month)} charge for ${tenant.full_name || "this resident"}? It will not be generated again.`)) return;
+
+  const { error } = await supabase.rpc("delete_hostel_charge", {
+    target_charge_id: charge.id
+  });
+  if (error) {
+    showNotice(appNotice, `Could not delete charge: ${error.message}. Run the latest hostel-setup.sql in Supabase if the delete function is unavailable.`);
+    return;
+  }
+  await loadData();
+}
+
+async function deletePayment(payment) {
+  const tenantName = payment.tenant.full_name || "this resident";
+  if (!window.confirm(`Delete the ${formatCurrency(payment.amount)} payment from ${tenantName}? The active payment record will be removed, but a staff audit copy will be retained.`)) return;
+
+  const { error } = await supabase.rpc("delete_hostel_payment", {
+    target_payment_id: payment.id
+  });
+  if (error) {
+    showNotice(appNotice, `Could not delete payment: ${error.message}. Run the latest hostel-setup.sql in Supabase if the delete function is unavailable.`);
+    return;
+  }
+  await loadData();
 }
 
 document.getElementById("login-form").addEventListener("submit", async (event) => {
