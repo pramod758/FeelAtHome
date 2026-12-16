@@ -112,6 +112,8 @@ tbody tr:last-child td { border-bottom: 0; }
 .status.current { background: var(--blue-soft); color: var(--blue); }
 .row-action, .receipt-button { padding: 0; border: 0; background: transparent; color: var(--green); cursor: pointer; font-size: 9px; font-weight: 700; }
 .row-action:hover, .receipt-button:hover { text-decoration: underline; }
+.delete-action { color: var(--red); }
+.row-action:disabled { color: #a0aaa2; cursor: not-allowed; text-decoration: none; }
 .empty-state { margin: 0; padding: 24px 10px 8px; color: var(--muted); font-size: 11px; text-align: center; }
 .action-card { display: flex; align-items: center; gap: 11px; padding: 11px 0; border-bottom: 1px solid #eff1ee; }
 .action-card:last-child { border-bottom: 0; }
