@@ -307,7 +307,8 @@ async function ensureMonthlyCharges() {
     target_month: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-01`
   });
   if (error) {
-    showNotice(appNotice, `Could not generate monthly charges: ${error.message}. Run the updated hostel-setup.sql in Supabase.`);
+    showNotice(appNotice, `Monthly charge generation failed: ${error.message}. Run the latest hostel-setup.sql in the hostel Supabase project, then refresh.`);
+    return null;
   }
 }
 
