@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ef">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Hostel Ledger — Payment tracking</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/hostel-app.css">
+  <script src="assets/hostel-config.js"></script>
+  <script type="module" src="assets/hostel-app.js"></script>
+</head>
+<body>
+  <main class="login-shell" id="login-view" hidden>
+    <section class="login-card">
+      <a class="brand" href="hostel.html" aria-label="Hostel Ledger home">
+        <span class="brand-icon" aria-hidden="true">H</span>
+        <span><strong>HOSTEL</strong><small>PAYMENT LEDGER</small></span>
+      </a>
+      <p class="eyebrow">Staff access</p>
+      <h1>Keep every payment in view.</h1>
+      <p class="muted">Sign in with your staff account to manage residents, monthly charges, and payments.</p>
+      <form id="login-form" class="form-stack">
+        <label>Email address
+          <input id="login-email" type="email" autocomplete="username" required>
+        </label>
+        <label>Password
+          <input id="login-password" type="password" autocomplete="current-password" required>
+        </label>
+        <button class="button button-dark" type="submit">Sign in</button>
+      </form>
+      <p class="notice" id="login-notice" role="status" aria-live="polite"></p>
+      <p class="login-foot">Access is limited to authorized staff accounts.</p>
+    </section>
+  </main>
+
+  <div class="app-shell" id="app-view" hidden>
+    <aside class="sidebar">
+      <a class="brand" href="#overview" aria-label="Hostel Ledger overview">
+        <span class="brand-icon" aria-hidden="true">H</span>
+        <span><strong>HOSTEL</strong><small>PAYMENT LEDGER</small></span>
+      </a>
+      <p class="nav-caption">WORKSPACE</p>
+      <nav class="main-nav" aria-label="Main navigation">
+        <a class="nav-link active" href="#overview"><span aria-hidden="true">◫</span> Overview</a>
+        <a class="nav-link" href="#residents"><span aria-hidden="true">♙</span> Residents</a>
+        <a class="nav-link" href="#charges"><span aria-hidden="true">▤</span> Monthly charges</a>
+        <a class="nav-link" href="#payments"><span aria-hidden="true">₹</span> Payments</a>
+        <a class="nav-link" href="#dues"><span aria-hidden="true">◷</span> Dues &amp; reports</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="user-chip"><span class="avatar" id="user-avatar">S</span><span class="user-copy"><strong id="user-name">Staff</strong><small id="user-email"></small></span></div>
+        <button class="signout-button" id="signout-button" type="button">Sign out</button>
+      </div>
+    </aside>
+
+    <section class="main-area">
+      <header class="topbar">
+        <div><p class="eyebrow">HOSTEL MANAGEMENT</p><h1 id="page-title">Overview</h1></div>
+        <div class="topbar-actions"><span class="today-label" id="today-label"></span><button class="button button-light" id="refresh-button" type="button">Refresh data</button></div>
+      </header>
+      <div class="content">
+        <p class="notice" id="app-notice" role="status" aria-live="polite"></p>
+        <section id="overview" class="view-section">
+          <div class="welcome-row">
+            <div><h2>Payment overview</h2><p class="muted">A clear view of this month’s hostel collections.</p></div>
+            <span class="month-pill" id="current-month"></span>
+          </div>
+          <div class="stats-grid">
+            <article class="stat-card"><span class="stat-icon green" aria-hidden="true">♙</span><p>Active residents</p><strong id="stat-residents">—</strong><small>Currently staying</small></article>
+            <article class="stat-card"><span class="stat-icon blue" aria-hidden="true">₹</span><p>Collected this month</p><strong id="stat-collected">—</strong><small id="stat-payment-count">Payments recorded this month</small></article>
+            <article class="stat-card"><span class="stat-icon amber" aria-hidden="true">▤</span><p>Outstanding balance</p><strong id="stat-outstanding">—</strong><small>Across all monthly charges</small></article>
+            <article class="stat-card"><span class="stat-icon red" aria-hidden="true">◷</span><p>Past due</p><strong id="stat-overdue">—</strong><small id="stat-overdue-count">Charges past their due date</small></article>
+          </div>
+          <div class="dashboard-grid">
+            <section class="panel" aria-labelledby="due-soon-title">
+              <div class="panel-heading"><div><p class="eyebrow">FOLLOW UP</p><h3 id="due-soon-title">Outstanding charges</h3></div><a class="inline-link" href="#dues">View report <span aria-hidden="true">→</span></a></div>
+              <div class="table-wrap"><table><thead><tr><th>Resident</th><th>Room</th><th>Due date</th><th>Balance</th><th></th></tr></thead><tbody id="overview-dues"></tbody></table></div>
+              <p class="empty-state" id="overview-dues-empty" hidden>All charges are paid. Nice work!</p>
+            </section>
+            <section class="panel quick-panel" aria-labelledby="quick-actions-title">
+              <div class="panel-heading"><div><p class="eyebrow">GET STARTED</p><h3 id="quick-actions-title">Quick actions</h3></div></div>
+              <a class="action-card" href="#residents"><span class="action-icon">＋</span><span><strong>Add a resident</strong><small>Create a resident and room record</small></span><b aria-hidden="true">→</b></a>
+              <a class="action-card" href="#charges"><span class="action-icon">▤</span><span><strong>Create a monthly charge</strong><small>Set a rent amount and due date</small></span><b aria-hidden="true">→</b></a>
+              <a class="action-card" href="#payments"><span class="action-icon">₹</span><span><strong>Record a confirmed payment</strong><small>Log a payment after checking it arrived</small></span><b aria-hidden="true">→</b></a>
+            </section>
+          </div>
+          <section class="panel recent-panel" aria-labelledby="recent-title">
+            <div class="panel-heading"><div><p class="eyebrow">LATEST ACTIVITY</p><h3 id="recent-title">Recent payments</h3></div><a class="inline-link" href="#payments">All payments <span aria-hidden="true">→</span></a></div>
+            <div class="table-wrap"><table><thead><tr><th>Resident</th><th>Payment date</th><th>Method</th><th>Amount</th><th>Receipt</th></tr></thead><tbody id="recent-payments"></tbody></table></div>
+            <p class="empty-state" id="recent-payments-empty" hidden>No payments have been recorded yet.</p>
+          </section>
+        </section>
+
+        <section id="residents" class="view-section">
+          <div class="section-intro"><div><p class="eyebrow">PEOPLE &amp; ROOMS</p><h2>Residents</h2><p class="muted">Manage resident details and monthly rent.</p></div><span class="count-pill" id="resident-count">0 residents</span></div>
+          <div class="management-grid">
+            <section class="panel form-panel">
+              <div class="panel-heading"><div><p class="eyebrow">NEW RESIDENT</p><h3>Add a resident</h3></div></div>
+              <form id="resident-form" class="form-grid">
+                <label class="span-two">Full name<input name="full_name" maxlength="120" required></label>
+                <label>Room number<input name="room_number" maxlength="30" required></label>
+                <label>Phone (optional)<input name="phone" type="tel" maxlength="30"></label>
+                <label>Monthly rent (₹)<input name="monthly_rent" type="number" min="1" step="0.01" required></label>
+                <label>Move-in date<input id="resident-joined-on" name="joined_on" type="date" required></label>
+                <button class="button button-dark span-two" type="submit">Add resident</button>
+              </form>
+            </section>
+            <section class="panel list-panel">
+              <div class="panel-heading"><div><p class="eyebrow">RESIDENT DIRECTORY</p><h3>Current residents</h3></div><input class="search-input" id="resident-search" type="search" placeholder="Search residents" aria-label="Search residents"></div>
+              <div class="table-wrap"><table><thead><tr><th>Name</th><th>Room</th><th>Phone</th><th>Monthly rent</th><th>Status</th></tr></thead><tbody id="resident-list"></tbody></table></div>
+              <p class="empty-state" id="resident-empty" hidden>No residents found.</p>
+            </section>
+          </div>
+        </section>
+
+        <section id="charges" class="view-section">
+          <div class="section-intro"><div><p class="eyebrow">MONTHLY BILLING</p><h2>Monthly charges</h2><p class="muted">Create a charge for a resident and billing month.</p></div></div>
+          <section class="panel form-panel narrow-panel">
+            <div class="panel-heading"><div><p class="eyebrow">NEW CHARGE</p><h3>Create monthly charge</h3></div></div>
+            <form id="charge-form" class="form-grid">
+              <label class="span-two">Resident<select name="tenant_id" id="charge-tenant" required><option value="">Choose resident</option></select></label>
+              <label>Billing month<input name="billing_month" id="billing-month" type="month" required></label>
+              <label>Amount (₹)<input name="amount" id="charge-amount" type="number" min="1" step="0.01" required></label>
+              <label>Due date<input name="due_date" id="charge-due-date" type="date" required></label>
+              <button class="button button-dark span-two" type="submit">Create charge</button>
+            </form>
+            <p class="form-hint">A resident can have only one charge per billing month. Part payments reduce the balance.</p>
+          </section>
+          <section class="panel recent-panel"><div class="panel-heading"><div><p class="eyebrow">CHARGE REGISTER</p><h3>All monthly charges</h3></div><input class="search-input" id="charge-search" type="search" placeholder="Search charges" aria-label="Search monthly charges"></div>
+            <div class="table-wrap"><table><thead><tr><th>Resident</th><th>Billing month</th><th>Due date</th><th>Charge</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody id="charge-list"></tbody></table></div><p class="empty-state" id="charge-empty" hidden>No monthly charges found.</p>
+          </section>
+        </section>
+
+        <section id="payments" class="view-section">
+          <div class="section-intro"><div><p class="eyebrow">MANUAL LEDGER</p><h2>Payment records</h2><p class="muted">Log payments only after confirming them in your UPI or bank app.</p></div></div>
+          <section class="panel form-panel narrow-panel">
+            <div class="panel-heading"><div><p class="eyebrow">RECORD ONLY</p><h3>Record a confirmed payment</h3></div></div>
+            <form id="payment-form" class="form-grid">
+              <label class="span-two">Outstanding charge<select name="charge_id" id="payment-charge" required><option value="">Choose outstanding charge</option></select></label>
+              <label>Amount received (₹)<input name="amount" id="payment-amount" type="number" min="0.01" step="0.01" required></label>
+              <label>Payment date<input name="payment_date" id="payment-date" type="date" required></label>
+              <label>Payment method<select name="method" required><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="other">Other</option></select></label>
+              <label>Reference (optional)<input name="reference" maxlength="120" placeholder="Transaction ID / note"></label>
+              <label class="span-two">Notes (optional)<input name="notes" maxlength="500" placeholder="Additional payment details"></label>
+              <button class="button button-dark span-two" type="submit">Save payment record</button>
+            </form>
+            <p class="form-hint" id="payment-balance-hint">Choose an outstanding charge to see its current balance.</p>
+            <p class="form-hint">This app does not accept or process money. Verify the payment first; never enter a UPI PIN or OTP here.</p>
+          </section>
+          <section class="panel recent-panel"><div class="panel-heading"><div><p class="eyebrow">PAYMENT REGISTER</p><h3>All payments</h3></div><input class="search-input" id="payment-search" type="search" placeholder="Search payments" aria-label="Search payments"></div>
+            <div class="table-wrap"><table><thead><tr><th>Resident</th><th>Billing month</th><th>Date received</th><th>Method</th><th>Reference</th><th>Amount</th><th>Receipt</th></tr></thead><tbody id="payment-list"></tbody></table></div><p class="empty-state" id="payment-empty" hidden>No payments found.</p>
+          </section>
+        </section>
+
+        <section id="dues" class="view-section">
+          <div class="section-intro"><div><p class="eyebrow">FOLLOW-UP &amp; REPORTING</p><h2>Dues &amp; reports</h2><p class="muted">Review all unpaid and overdue balances.</p></div><button class="button button-light" id="print-dues" type="button">Print report</button></div>
+          <div class="stats-grid report-stats">
+            <article class="stat-card"><span class="stat-icon amber" aria-hidden="true">₹</span><p>Total unpaid</p><strong id="report-unpaid">—</strong><small>Remaining balances</small></article>
+            <article class="stat-card"><span class="stat-icon red" aria-hidden="true">◷</span><p>Past-due balances</p><strong id="report-past-due">—</strong><small>After the due date</small></article>
+            <article class="stat-card"><span class="stat-icon blue" aria-hidden="true">▤</span><p>Open charges</p><strong id="report-open-count">—</strong><small>With a balance remaining</small></article>
+          </div>
+          <section class="panel recent-panel"><div class="panel-heading"><div><p class="eyebrow">BALANCE REPORT</p><h3>Charges with a balance</h3></div><input class="search-input" id="dues-search" type="search" placeholder="Search resident or room" aria-label="Search outstanding charges"></div>
+            <div class="table-wrap"><table><thead><tr><th>Resident</th><th>Room</th><th>Billing month</th><th>Due date</th><th>Original amount</th><th>Paid</th><th>Balance</th><th>Status</th><th></th></tr></thead><tbody id="dues-list"></tbody></table></div><p class="empty-state" id="dues-empty" hidden>No balances outstanding.</p>
+          </section>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <dialog class="receipt-dialog" id="receipt-dialog" aria-labelledby="receipt-heading">
+    <div class="receipt" id="receipt-content"></div>
+    <div class="receipt-actions"><button class="button button-light" id="receipt-close" type="button">Close</button><button class="button button-dark" id="receipt-print" type="button">Print receipt</button></div>
+  </dialog>
+</body>
+</html>
