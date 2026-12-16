@@ -84,7 +84,7 @@
             <section class="panel quick-panel" aria-labelledby="quick-actions-title">
               <div class="panel-heading"><div><p class="eyebrow">GET STARTED</p><h3 id="quick-actions-title">Quick actions</h3></div></div>
               <a class="action-card" href="#residents"><span class="action-icon">＋</span><span><strong>Add a resident</strong><small>Create a resident and room record</small></span><b aria-hidden="true">→</b></a>
-              <a class="action-card" href="#charges"><span class="action-icon">▤</span><span><strong>Create a monthly charge</strong><small>Set a rent amount and due date</small></span><b aria-hidden="true">→</b></a>
+              <a class="action-card" href="#charges"><span class="action-icon">▤</span><span><strong>View monthly charges</strong><small>Automatic rent charges due on the 5th</small></span><b aria-hidden="true">→</b></a>
               <a class="action-card" href="#payments"><span class="action-icon">₹</span><span><strong>Record a confirmed payment</strong><small>Log a payment after checking it arrived</small></span><b aria-hidden="true">→</b></a>
             </section>
           </div>
@@ -118,18 +118,7 @@
         </section>
 
         <section id="charges" class="view-section">
-          <div class="section-intro"><div><p class="eyebrow">MONTHLY BILLING</p><h2>Monthly charges</h2><p class="muted">Create a charge for a resident and billing month.</p></div></div>
-          <section class="panel form-panel narrow-panel">
-            <div class="panel-heading"><div><p class="eyebrow">NEW CHARGE</p><h3>Create monthly charge</h3></div></div>
-            <form id="charge-form" class="form-grid">
-              <label class="span-two">Resident<select name="tenant_id" id="charge-tenant" required><option value="">Choose resident</option></select></label>
-              <label>Billing month<input name="billing_month" id="billing-month" type="month" required></label>
-              <label>Amount (₹)<input name="amount" id="charge-amount" type="number" min="1" step="0.01" required></label>
-              <label>Due date<input name="due_date" id="charge-due-date" type="date" required></label>
-              <button class="button button-dark span-two" type="submit">Create charge</button>
-            </form>
-            <p class="form-hint">A resident can have only one charge per billing month. Part payments reduce the balance.</p>
-          </section>
+          <div class="section-intro"><div><p class="eyebrow">MONTHLY BILLING</p><h2>Monthly charges</h2><p class="muted">Charges are generated automatically for active residents. Rent is due on the 5th of each month.</p></div></div>
           <section class="panel recent-panel"><div class="panel-heading"><div><p class="eyebrow">CHARGE REGISTER</p><h3>All monthly charges</h3></div><input class="search-input" id="charge-search" type="search" placeholder="Search charges" aria-label="Search monthly charges"></div>
             <div class="table-wrap"><table><thead><tr><th>Resident</th><th>Billing month</th><th>Due date</th><th>Charge</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody id="charge-list"></tbody></table></div><p class="empty-state" id="charge-empty" hidden>No monthly charges found.</p>
           </section>
