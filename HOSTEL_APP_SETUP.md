@@ -17,7 +17,7 @@ The publishable key is intended for browser apps. Never put a Supabase service-r
 
 ## 2. Create the database tables
 
-In the new project's **SQL Editor**, run `hostel-setup.sql`. This creates the hostel-only tables, staff access rules, and the payment balance check. Payment records can be read and added by hostel staff, but cannot be edited or deleted.
+In the new project's **SQL Editor**, run `hostel-setup.sql`. This creates the hostel-only tables, staff access rules, payment balance check, and payment deletion audit log. Staff can delete payments through the app; deleted payment details remain in the audit log.
 
 ## 3. Add a staff login
 
@@ -46,6 +46,10 @@ The app creates monthly rent charges for every active resident from their join m
 - Opening the app or refreshing data fills missing charges without changing existing charges.
 - Adding or activating a resident also triggers charge generation in the database.
 
+## Deleting records
+
+Staff can delete a resident only after removing their charges. A charge can be deleted only when it has no payment records; deleting it records an exclusion so automatic generation does not recreate it. Deleted payments are removed from the active ledger and saved to `hostel_payment_deletion_audit`, which authorized staff can read. Re-run `hostel-setup.sql` after updating the database setup to enable these controls.
+
 For server-side generation even when nobody opens the app, enable `pg_cron` in Supabase and run:
 
 ```sql
@@ -71,5 +75,5 @@ The first query returns the number of charges inserted. If it returns `0`, confi
 
 - The first version tracks one hostel. It does not process payments or connect to a bank/UPI gateway.
 - A UPI QR display can be added later as a separate public page when you have the payment QR or UPI ID ready.
-- Make regular backups of your Supabase project. Payment entries are intentionally append-only in the app, and corrections should be made through an audited administrative process rather than deleting a receipt.
+- Make regular backups of your Supabase project. Payment deletions are recorded in an audit table; review that table when correcting payment history.
 - The hostel app uses a separate Supabase project, so its data and staff accounts are isolated from Triv Interiors.
