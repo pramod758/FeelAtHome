@@ -34,11 +34,15 @@ Only users listed in `hostel_staff` can access the app. Disable public sign-ups 
 
 Open `hostel.html` locally through a local web server, or upload `hostel.html`, `assets/hostel-config.js`, `assets/hostel-app.css`, and `assets/hostel-app.js` while preserving their paths. Do not upload the SQL setup file to the public website. When deployed to the same web host, the page URL is `/hostel.html`.
 
-Use **Residents** to add people and rooms, **Monthly charges** to create one charge per resident/month, and **Payment records** to log full or partial payments after verifying them in your UPI or bank app. The app does not collect or process money; never enter a UPI PIN or OTP. The overview and **Dues & reports** calculate balances from the saved charges and payment records; receipts and the dues report can be printed.
+Use **Residents** to add people and rooms, and **Payment records** to log full or partial payments after verifying them in your UPI or bank app. The app does not collect or process money; never enter a UPI PIN or OTP. The overview and **Dues & reports** calculate balances from the saved charges and payment records; receipts and the dues report can be printed.
 
 ## Automatic monthly charges
 
-The app now creates the current month's charge for every active resident, at each resident's monthly rent, with a due date of the 5th. Opening the app or refreshing data checks and fills any missing charge for the current month, so residents do not need to be charged manually.
+The app creates monthly rent charges for every active resident from their join month up to the current month. The due date is always the 5th of the billing month.
+
+- If a resident joins on or before the 5th, their first charge begins in that same month.
+- If a resident joins after the 5th, their first charge begins in the following month.
+- Opening the app or refreshing data fills missing charges without changing existing charges.
 
 For server-side generation even when nobody opens the app, enable `pg_cron` in Supabase and run:
 
