@@ -151,3 +151,41 @@ drop trigger if exists hostel_payments_prevent_overpayment on public.hostel_paym
 create trigger hostel_payments_prevent_overpayment
 before insert on public.hostel_payments
 for each row execute function public.prevent_hostel_overpayment();
+
+create or replace function public.generate_hostel_monthly_charges(
+  target_month date default date_trunc('month', current_date)::date
+)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  due_date date;
+  generated_count integer;
+begin
+  target_month := date_trunc('month', target_month)::date;
+  due_date := (target_month + interval '4 days')::date;
+
+  insert into public.hostel_charges (
+    tenant_id,
+    billing_month,
+    amount,
+    due_date
+  )
+  select
+    tenant.id,
+    target_month,
+    tenant.monthly_rent,
+    due_date
+  from public.hostel_tenants tenant
+  where tenant.is_active
+  on conflict (tenant_id, billing_month) do nothing;
+
+  get diagnostics generated_count = row_count;
+  return generated_count;
+end;
+$$;
+
+revoke all on function public.generate_hostel_monthly_charges(date) from public, anon;
+grant execute on function public.generate_hostel_monthly_charges(date) to authenticated;
