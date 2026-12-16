@@ -1,0 +1,44 @@
+# Hostel payment tracker setup
+
+The app is a separate page at `hostel.html` and uses its own Supabase project. It does not share the Triv Interiors database, accounts, or configuration.
+
+## 1. Create a separate Supabase project
+
+Create a new project in Supabase for the hostel app. In the new project's **Project Settings → API** page, copy the **Project URL** and **publishable key** into `assets/hostel-config.js`:
+
+```js
+window.HOSTEL_SUPABASE_CONFIG = {
+  url: "https://YOUR-PROJECT-REF.supabase.co",
+  publishableKey: "YOUR-PUBLISHABLE-KEY"
+};
+```
+
+The publishable key is intended for browser apps. Never put a Supabase service-role/secret key in this file.
+
+## 2. Create the database tables
+
+In the new project's **SQL Editor**, run `hostel-setup.sql`. This creates the hostel-only tables, staff access rules, and the payment balance check. Payment records can be read and added by hostel staff, but cannot be edited or deleted.
+
+## 3. Add a staff login
+
+In the new project's **Authentication → Users**, create the staff user's email/password account. Copy that user's ID, then run this in the project's SQL Editor, replacing the example values:
+
+```sql
+insert into public.hostel_staff (id, email, full_name)
+values ('AUTH-USER-UUID', 'staff@example.com', 'Hostel Admin');
+```
+
+Only users listed in `hostel_staff` can access the app. Disable public sign-ups in Supabase Auth settings if staff accounts should only be created by an administrator.
+
+## 4. Open and publish
+
+Open `hostel.html` locally through a local web server, or upload `hostel.html`, `assets/hostel-config.js`, `assets/hostel-app.css`, and `assets/hostel-app.js` while preserving their paths. Do not upload the SQL setup file to the public website. When deployed to the same web host, the page URL is `/hostel.html`.
+
+Use **Residents** to add people and rooms, **Monthly charges** to create one charge per resident/month, and **Payment records** to log full or partial payments after verifying them in your UPI or bank app. The app does not collect or process money; never enter a UPI PIN or OTP. The overview and **Dues & reports** calculate balances from the saved charges and payment records; receipts and the dues report can be printed.
+
+## Important notes
+
+- The first version tracks one hostel. It does not process payments or connect to a bank/UPI gateway.
+- A UPI QR display can be added later as a separate public page when you have the payment QR or UPI ID ready.
+- Make regular backups of your Supabase project. Payment entries are intentionally append-only in the app, and corrections should be made through an audited administrative process rather than deleting a receipt.
+- The hostel app uses a separate Supabase project, so its data and staff accounts are isolated from Triv Interiors.
