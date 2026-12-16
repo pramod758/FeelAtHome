@@ -161,11 +161,9 @@ security definer
 set search_path = ''
 as $$
 declare
-  due_date date;
   generated_count integer;
 begin
   target_month := date_trunc('month', target_month)::date;
-  due_date := (target_month + interval '4 days')::date;
 
   insert into public.hostel_charges (
     tenant_id,
@@ -175,11 +173,21 @@ begin
   )
   select
     tenant.id,
-    target_month,
+    billing_months.billing_month::date,
     tenant.monthly_rent,
-    due_date
-  from public.hostel_tenants tenant
+    (billing_months.billing_month::date + interval '4 days')::date
+  from public.hostel_tenants as tenant
+  cross join lateral generate_series(
+    date_trunc('month', tenant.joined_on)::date,
+    target_month,
+    interval '1 month'
+  ) as billing_months(billing_month)
   where tenant.is_active
+    and billing_months.billing_month <= target_month
+    and not (
+      billing_months.billing_month = date_trunc('month', tenant.joined_on)::date
+      and tenant.joined_on > (billing_months.billing_month + interval '4 days')::date
+    )
   on conflict (tenant_id, billing_month) do nothing;
 
   get diagnostics generated_count = row_count;
