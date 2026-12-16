@@ -66,6 +66,22 @@ create table if not exists public.hostel_payments (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.hostel_charge_exclusions (
+  tenant_id uuid not null references public.hostel_tenants (id) on delete cascade,
+  billing_month date not null check (extract(day from billing_month) = 1),
+  created_at timestamptz not null default now(),
+  primary key (tenant_id, billing_month)
+);
+
+create table if not exists public.hostel_payment_deletion_audit (
+  id bigint generated always as identity primary key,
+  payment_id uuid not null,
+  charge_id uuid not null,
+  deleted_by uuid not null references auth.users (id) on delete restrict,
+  deleted_at timestamptz not null default now(),
+  payment_data jsonb not null
+);
+
 create index if not exists hostel_tenants_active_name_idx
   on public.hostel_tenants (is_active, full_name);
 create index if not exists hostel_charges_month_due_idx
@@ -78,10 +94,15 @@ create index if not exists hostel_payments_charge_date_idx
 alter table public.hostel_tenants enable row level security;
 alter table public.hostel_charges enable row level security;
 alter table public.hostel_payments enable row level security;
+alter table public.hostel_charge_exclusions enable row level security;
+alter table public.hostel_payment_deletion_audit enable row level security;
 
-grant select, insert, update on public.hostel_tenants to authenticated;
+grant select, insert, update, delete on public.hostel_tenants to authenticated;
 grant select, insert on public.hostel_charges to authenticated;
 grant select, insert on public.hostel_payments to authenticated;
+grant select on public.hostel_payment_deletion_audit to authenticated;
+revoke delete on public.hostel_payments from public, anon, authenticated;
+revoke insert, update, delete on public.hostel_payment_deletion_audit from public, anon, authenticated;
 
 drop policy if exists "Hostel staff manage tenants" on public.hostel_tenants;
 create policy "Hostel staff manage tenants"
@@ -112,6 +133,11 @@ with check (
   (select public.is_hostel_staff())
   and recorded_by = (select auth.uid())
 );
+
+drop policy if exists "Hostel staff read payment deletion audit" on public.hostel_payment_deletion_audit;
+create policy "Hostel staff read payment deletion audit"
+on public.hostel_payment_deletion_audit for select to authenticated
+using ((select public.is_hostel_staff()));
 
 create or replace function public.prevent_hostel_overpayment()
 returns trigger
@@ -152,6 +178,107 @@ create trigger hostel_payments_prevent_overpayment
 before insert on public.hostel_payments
 for each row execute function public.prevent_hostel_overpayment();
 
+create or replace function public.delete_hostel_charge(target_charge_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  charge_tenant_id uuid;
+  charge_billing_month date;
+begin
+  if not public.is_hostel_staff() then
+    raise exception 'Only hostel staff may delete monthly charges.';
+  end if;
+
+  select tenant_id, billing_month
+  into charge_tenant_id, charge_billing_month
+  from public.hostel_charges
+  where id = target_charge_id
+  for update;
+
+  if not found then
+    raise exception 'Monthly charge was not found.';
+  end if;
+
+  if exists (
+    select 1
+    from public.hostel_payments
+    where charge_id = target_charge_id
+  ) then
+    raise exception 'A charge with payment records cannot be deleted.';
+  end if;
+
+  insert into public.hostel_charge_exclusions (tenant_id, billing_month)
+  values (charge_tenant_id, charge_billing_month)
+  on conflict (tenant_id, billing_month) do nothing;
+
+  delete from public.hostel_charges
+  where id = target_charge_id;
+end;
+$$;
+
+revoke all on function public.delete_hostel_charge(uuid) from public, anon;
+grant execute on function public.delete_hostel_charge(uuid) to authenticated;
+
+create or replace function public.delete_hostel_payment(target_payment_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  payment_record public.hostel_payments%rowtype;
+  payment_snapshot jsonb;
+begin
+  if not public.is_hostel_staff() then
+    raise exception 'Only hostel staff may delete payment records.';
+  end if;
+
+  select *
+  into payment_record
+  from public.hostel_payments
+  where id = target_payment_id
+  for update;
+
+  if not found then
+    raise exception 'Payment record was not found.';
+  end if;
+
+  select to_jsonb(payment_row) || jsonb_build_object(
+    'resident_full_name', tenant.full_name,
+    'resident_room_number', tenant.room_number,
+    'billing_month', charge.billing_month,
+    'charge_amount', charge.amount
+  )
+  into payment_snapshot
+  from public.hostel_payments as payment_row
+  join public.hostel_charges as charge on charge.id = payment_row.charge_id
+  join public.hostel_tenants as tenant on tenant.id = charge.tenant_id
+  where payment_row.id = target_payment_id;
+
+  insert into public.hostel_payment_deletion_audit (
+    payment_id,
+    charge_id,
+    deleted_by,
+    payment_data
+  )
+  values (
+    payment_record.id,
+    payment_record.charge_id,
+    (select auth.uid()),
+    payment_snapshot
+  );
+
+  delete from public.hostel_payments
+  where id = target_payment_id;
+end;
+$$;
+
+revoke all on function public.delete_hostel_payment(uuid) from public, anon;
+grant execute on function public.delete_hostel_payment(uuid) to authenticated;
+
 create or replace function public.generate_hostel_monthly_charges(
   target_month date default date_trunc('month', current_date)::date
 )
@@ -190,6 +317,12 @@ begin
     interval '1 month'
   ) as billing_months(billing_month)
   where tenant.is_active
+    and not exists (
+      select 1
+      from public.hostel_charge_exclusions as exclusion
+      where exclusion.tenant_id = tenant.id
+        and exclusion.billing_month = billing_months.billing_month::date
+    )
   on conflict (tenant_id, billing_month) do nothing;
 
   get diagnostics generated_count = row_count;
