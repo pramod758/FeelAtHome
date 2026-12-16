@@ -36,6 +36,22 @@ Open `hostel.html` locally through a local web server, or upload `hostel.html`, 
 
 Use **Residents** to add people and rooms, **Monthly charges** to create one charge per resident/month, and **Payment records** to log full or partial payments after verifying them in your UPI or bank app. The app does not collect or process money; never enter a UPI PIN or OTP. The overview and **Dues & reports** calculate balances from the saved charges and payment records; receipts and the dues report can be printed.
 
+## Automatic monthly charges
+
+The app now creates the current month's charge for every active resident, at each resident's monthly rent, with a due date of the 5th. Opening the app or refreshing data checks and fills any missing charge for the current month, so residents do not need to be charged manually.
+
+For server-side generation even when nobody opens the app, enable `pg_cron` in Supabase and run:
+
+```sql
+select cron.schedule(
+  'hostel-monthly-charges',
+  '0 0 1 * *',
+  $$ select public.generate_hostel_monthly_charges(date_trunc('month', current_date)::date); $$
+);
+```
+
+The job runs at midnight on the 1st of every month. Existing charges are not changed, duplicate charges are prevented, and residents remain responsible for their normal monthly rent.
+
 ## Important notes
 
 - The first version tracks one hostel. It does not process payments or connect to a bank/UPI gateway.
