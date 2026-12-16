@@ -191,14 +191,6 @@ function renderTenants() {
   });
   setTableMessage(document.getElementById("resident-list"), document.getElementById("resident-empty"), rows, tenants.length ? "No residents match your search." : "Add a resident to get started.");
 
-  const select = document.getElementById("charge-tenant");
-  const previous = select.value;
-  select.replaceChildren(new Option("Choose resident", ""));
-  tenants.filter((tenant) => tenant.is_active).forEach((tenant) => {
-    select.add(new Option(`${tenant.full_name} · Room ${tenant.room_number}`, tenant.id));
-  });
-  if ([...select.options].some((option) => option.value === previous)) select.value = previous;
-  updateChargeAmount();
 }
 
 function renderCharges() {
@@ -264,12 +256,6 @@ function methodLabel(method) {
   return labels[method] || "Other";
 }
 
-function updateChargeAmount() {
-  const tenant = tenants.find((item) => item.id === document.getElementById("charge-tenant").value);
-  const amount = document.getElementById("charge-amount");
-  if (tenant && !amount.dataset.edited) amount.value = tenant.monthly_rent;
-}
-
 function updatePaymentChargeOptions() {
   const select = document.getElementById("payment-charge");
   const previous = select.value;
@@ -300,6 +286,7 @@ function updatePaymentBalance() {
 
 async function loadData() {
   showNotice(appNotice, "");
+  await ensureMonthlyCharges();
   const [tenantResult, chargeResult] = await Promise.all([
     supabase.from("hostel_tenants").select("id, full_name, phone, room_number, monthly_rent, joined_on, is_active, created_at").order("full_name"),
     supabase.from("hostel_charges").select("id, tenant_id, billing_month, amount, due_date, created_at, hostel_tenants(id, full_name, phone, room_number), hostel_payments(id, amount, payment_date, method, reference, notes, created_at)").order("billing_month", { ascending: false })
@@ -309,9 +296,19 @@ async function loadData() {
     showNotice(appNotice, `Could not load hostel records: ${error.message}. Check that the setup SQL has been run.`);
     return;
   }
+
   tenants = tenantResult.data;
   charges = chargeResult.data;
   renderAll();
+}
+
+async function ensureMonthlyCharges() {
+  const { error } = await supabase.rpc("generate_hostel_monthly_charges", {
+    target_month: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-01`
+  });
+  if (error) {
+    showNotice(appNotice, `Could not generate monthly charges: ${error.message}. Run the updated hostel-setup.sql in Supabase.`);
+  }
 }
 
 async function openApp(user) {
@@ -333,18 +330,11 @@ async function openApp(user) {
   document.getElementById("user-email").textContent = profile.email || "";
   document.getElementById("user-avatar").textContent = displayName.charAt(0).toUpperCase();
   document.getElementById("today-label").textContent = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" }).format(today);
-  document.getElementById("billing-month").value = monthISO.slice(0, 7);
   document.getElementById("payment-date").value = todayISO;
   document.getElementById("resident-joined-on").value = todayISO;
-  setDefaultDueDate();
   await loadData();
 }
 
-function setDefaultDueDate() {
-  const [year, month] = (document.getElementById("billing-month").value || monthISO.slice(0, 7)).split("-").map(Number);
-  const dueDate = new Date(year, month - 1, 5);
-  document.getElementById("charge-due-date").value = localDate(dueDate);
-}
 
 function focusPayment(chargeId) {
   document.getElementById("payment-charge").value = chargeId;
@@ -455,29 +445,6 @@ document.getElementById("resident-form").addEventListener("submit", async (event
   await loadData();
 });
 
-document.getElementById("charge-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const values = new FormData(form);
-  const { error } = await supabase.from("hostel_charges").insert({
-    tenant_id: values.get("tenant_id"),
-    billing_month: `${values.get("billing_month")}-01`,
-    amount: Number(values.get("amount")),
-    due_date: values.get("due_date")
-  });
-  if (error) {
-    const message = error.code === "23505" ? "A charge already exists for this resident and billing month." : error.message;
-    showNotice(appNotice, `Could not create charge: ${message}`);
-    return;
-  }
-  form.reset();
-  document.getElementById("billing-month").value = monthISO.slice(0, 7);
-  delete document.getElementById("charge-amount").dataset.edited;
-  setDefaultDueDate();
-  showNotice(appNotice, "Monthly charge created.");
-  await loadData();
-});
-
 document.getElementById("payment-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -507,11 +474,6 @@ document.getElementById("payment-form").addEventListener("submit", async (event)
   await loadData();
 });
 
-document.getElementById("charge-tenant").addEventListener("change", updateChargeAmount);
-document.getElementById("charge-amount").addEventListener("input", (event) => {
-  event.currentTarget.dataset.edited = "true";
-});
-document.getElementById("billing-month").addEventListener("change", setDefaultDueDate);
 document.getElementById("payment-charge").addEventListener("change", updatePaymentBalance);
 document.getElementById("resident-search").addEventListener("input", renderTenants);
 document.getElementById("charge-search").addEventListener("input", renderCharges);
