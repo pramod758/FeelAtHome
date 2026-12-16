@@ -177,17 +177,19 @@ begin
     tenant.monthly_rent,
     (billing_months.billing_month::date + interval '4 days')::date
   from public.hostel_tenants as tenant
+  cross join lateral (
+    select case
+      when tenant.joined_on > (date_trunc('month', tenant.joined_on)::date + 4)
+        then (date_trunc('month', tenant.joined_on)::date + interval '1 month')::date
+      else date_trunc('month', tenant.joined_on)::date
+    end as first_billing_month
+  ) as billing_start
   cross join lateral generate_series(
-    date_trunc('month', tenant.joined_on)::date,
-    target_month,
+    billing_start.first_billing_month::timestamp,
+    greatest(target_month, billing_start.first_billing_month)::timestamp,
     interval '1 month'
   ) as billing_months(billing_month)
   where tenant.is_active
-    and billing_months.billing_month <= target_month
-    and not (
-      billing_months.billing_month = date_trunc('month', tenant.joined_on)::date
-      and tenant.joined_on > (billing_months.billing_month + interval '4 days')::date
-    )
   on conflict (tenant_id, billing_month) do nothing;
 
   get diagnostics generated_count = row_count;
