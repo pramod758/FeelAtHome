@@ -41,8 +41,10 @@ Use **Residents** to add people and rooms, and **Payment records** to log full o
 The app creates monthly rent charges for every active resident from their join month up to the current month. The due date is always the 5th of the billing month.
 
 - If a resident joins on or before the 5th, their first charge begins in that same month.
-- If a resident joins after the 5th, their first charge begins in the following month.
+- If a resident joins after the 5th, their first charge is created immediately for the following month.
+- The same rule applies to future move-in dates; the first eligible month's charge is created in advance.
 - Opening the app or refreshing data fills missing charges without changing existing charges.
+- Adding or activating a resident also triggers charge generation in the database.
 
 For server-side generation even when nobody opens the app, enable `pg_cron` in Supabase and run:
 
@@ -55,6 +57,15 @@ select cron.schedule(
 ```
 
 The job runs at midnight on the 1st of every month. Existing charges are not changed, duplicate charges are prevented, and residents remain responsible for their normal monthly rent.
+
+To test generation manually in the Supabase SQL Editor, run:
+
+```sql
+select public.generate_hostel_monthly_charges(date_trunc('month', current_date)::date);
+select * from public.hostel_charges order by billing_month desc, due_date desc;
+```
+
+The first query returns the number of charges inserted. If it returns `0`, confirm that the resident is active and that residents joining after the 5th do not receive a charge for their join month.
 
 ## Important notes
 
